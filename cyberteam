@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<title>CyberTeam System</title>
+
+<style>
+body{margin:0;background:#0f172a;font-family:Arial;color:white;}
+.container{max-width:1000px;margin:40px auto;background:#1e293b;padding:30px;border-radius:25px;box-shadow:0 0 40px #00e5ff;}
+h1{text-align:center;color:#00e5ff;}
+.box{background:#334155;padding:20px;margin-top:20px;border-radius:15px;box-shadow:0 0 10px #0ea5e9;}
+input{width:90%;padding:12px;margin:8px;border-radius:10px;border:0;background:#020617;color:white;}
+button{padding:12px 20px;margin:5px;border:0;border-radius:10px;background:#00e5ff;font-weight:bold;cursor:pointer;}
+button:hover{background:#22d3ee;}
+.hidden{display:none;}
+.card{background:#475569;padding:15px;margin-top:10px;border-radius:10px;}
+.green{color:#22c55e;}
+.red{color:#ef4444;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>CyberTeam System</h1>
+
+<!-- LOGIN -->
+<div id="login" class="box">
+    <h2>Owner Login</h2>
+    <input id="username" placeholder="Användarnamn">
+    <input id="password" type="password" placeholder="Lösenord">
+    <button onclick="login()">Logga in</button>
+    <p id="error" class="red"></p>
+</div>
+
+<!-- SYSTEM -->
+<div id="system" class="hidden">
+
+<div class="box">
+    <h2>Dashboard</h2>
+    <p class="green">System online</p>
+    <p>Medlemmar: <span id="memberCount">0</span></p>
+    <p>Ansökningar: <span id="applicationCount">0</span></p>
+</div>
+
+<div class="box">
+    <h2>Medlemsregister</h2>
+    <div id="members"></div>
+</div>
+
+<div class="box">
+    <h2>Ansökningar</h2>
+    <div id="applications"></div>
+</div>
+
+<div class="box">
+    <h2>Ny ansökan</h2>
+    <input id="applyName" placeholder="Namn">
+    <button onclick="addApplication()">Skicka ansökan</button>
+</div>
+
+<div class="box">
+    <h2>Admin</h2>
+    <button onclick="changePassword()">🔐 Byt lösenord</button>
+    <button onclick="logout()">🚪 Logga ut</button>
+    <button onclick="resetSystem()">🔄 Reset system</button>
+    <button onclick="backupMembers()">💾 Spara backup</button>
+    <button onclick="restoreMembers()">📥 Återställ backup</button>
+</div>
+
+</div>
+</div>
+
+<script>
+// OWNER INFO
+const OWNER_USER = "owner";
+const OWNER_PASS_DEFAULT = "owner289@";
+const OWNER_EMAIL = "cyberteamkontakt@outlook.com"; // dold
+
+let ownerPass = localStorage.getItem("ownerPassword") || OWNER_PASS_DEFAULT;
+
+let members = JSON.parse(localStorage.getItem("members")) || [];
+let applications = JSON.parse(localStorage.getItem("applications")) || [];
+let backup = JSON.parse(localStorage.getItem("backupMembers")) || [];
+
+if(!Array.isArray(members)) members = [];
+if(!Array.isArray(applications)) applications = [];
+if(!Array.isArray(backup)) backup = [];
+
+// LOGIN
+function login(){
+    let user = document.getElementById("username").value;
+    let pass = document.getElementById("password").value;
+
+    if(user === OWNER_USER && pass === ownerPass){
+        document.getElementById("login").style.display = "none";
+        document.getElementById("system").classList.remove("hidden");
+        update();
+    } else {
+        document.getElementById("error").innerHTML = "Fel användarnamn eller lösenord";
+    }
+}
+
+function logout(){
+    document.getElementById("system").classList.add("hidden");
+    document.getElementById("login").style.display="block";
+}
+
+// ANSÖKNINGAR
+function addApplication(){
+    let name = document.getElementById("applyName").value;
+    if(name==="") return;
+    applications.push({ name:name });
+    document.getElementById("applyName").value = "";
+    save();
+}
+
+function approveApplication(i){
+    let app = applications[i];
+    members.push({
+        name: app.name,
+        id: Math.floor(Math.random()*999999),
+        security: 100,
+        status: "Provperiod"
+    });
+    applications.splice(i,1);
+    save();
+}
+
+function denyApplication(i){
+    applications.splice(i,1);
+    save();
+}
+
+// UPPDATERA UI
+function update(){
+    document.getElementById("memberCount").innerHTML = members.length;
+    document.getElementById("applicationCount").innerHTML = applications.length;
+
+    let box = document.getElementById("members");
+    box.innerHTML = "";
+
+    for(let i=0;i<members.length;i++){
+        let m = members[i];
+        box.innerHTML +=
+            '<div class="card">'+
+            'Namn: <b>'+m.name+'</b><br>'+
+            'Nummer: '+m.id+'<br>'+
+            'Säkerhet: '+m.security+'<br>'+
+            'Status: '+m.status+'<br><br>'+
+            '<button onclick="setTrial('+i+')">Provperiod</button>'+
+            '<button onclick="setPermanent('+i+')">Fast medlem</button>'+
+            '<button onclick="editName('+i+')">Ändra namn</button>'+
+            '<button onclick="editId('+i+')">Ändra nummer</button>'+
+            '<button onclick="changeSecurity('+i+')">Ändra säkerhet</button>'+
+            '<button onclick="removeMember('+i+')">Ta bort</button>'+
+            '</div>';
+    }
+
+    let appBox = document.getElementById("applications");
+    appBox.innerHTML = "";
+
+    for(let j=0;j<applications.length;j++){
+        let a = applications[j];
+        appBox.innerHTML +=
+            '<div class="card">'+
+            'Ansökan från: <b>'+a.name+'</b><br><br>'+
+            '<button onclick="approveApplication('+j+')">Godkänn</button>'+
+            '<button onclick="denyApplication('+j+')">Neka</button>'+
+            '</div>';
+    }
+}
+
+// MEDLEMSFUNKTIONER
+function setTrial(i){
+    members[i].status = "Provperiod";
+    save();
+}
+
+function setPermanent(i){
+    members[i].status = "Fast medlem";
+    save();
+}
+
+function editName(i){
+    let newName = prompt("Nytt namn:");
+    if(newName){
+        members[i].name = newName;
+        save();
+    }
+}
+
+function editId(i){
+    let newId = prompt("Nytt nummer:");
+    if(newId){
+        members[i].id = newId;
+        save();
+    }
+}
+
+function changeSecurity(i){
+    let level = Number(prompt("Ny säkerhetsnivå (1–300):"));
+    if(level>=1 && level<=300){
+        members[i].security = level;
+        save();
+    } else {
+        alert("Ogiltig nivå");
+    }
+}
+
+function removeMember(i){
+    if(confirm("Ta bort medlem?")){
+        members.splice(i,1);
+        save();
+    }
+}
+
+// ADMIN FUNKTIONER
+function changePassword(){
+    let newPass = prompt("Nytt owner-lösenord:");
+    if(newPass){
+        ownerPass = newPass;
+        localStorage.setItem("ownerPassword", ownerPass);
+        alert("Lösenord ändrat!");
+    }
+}
+
+function resetSystem(){
+    if(confirm("⚠ Detta rensar ALLT. Är du säker?")){
+        localStorage.clear();
+        members = [];
+        applications = [];
+        backup = [];
+        ownerPass = OWNER_PASS_DEFAULT;
+
+        alert("System återställt! Owner-lösenord: owner289@");
+
+        save();
+        logout();
+    }
+}
+
+function backupMembers(){
+    localStorage.setItem("backupMembers", JSON.stringify(members));
+    alert("Backup sparad!");
+}
+
+function restoreMembers(){
+    let backupData = JSON.parse(localStorage.getItem("backupMembers"));
+    if(!backupData){
+        alert("Ingen backup hittades!");
+        return;
+    }
+    members = backupData;
+    save();
+    alert("Backup återställd!");
+}
+
+// SPARA
+function save(){
+    localStorage.setItem("members", JSON.stringify(members));
+    localStorage.setItem("applications", JSON.stringify(applications));
+    update();
+}
+
+window.onload = update;
+</script>
+
+</body>
+</html>
